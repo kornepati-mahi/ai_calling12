@@ -1,7 +1,7 @@
 const express = require('express');
 const config = require('../config/env');
 const { query, queryOne, insert, update } = require('../config/db');
-const { generateId } = require('../utils/helpers');
+const { generateId, safeJson } = require('../utils/helpers');
 const { AppError } = require('../utils/errors');
 const { asyncHandler } = require('../utils/helpers');
 const { requireOrg } = require('../middleware/auth');
@@ -66,7 +66,9 @@ router.use(requireOrg);
 
 async function readPricing() {
   const row = await queryOne("SELECT data FROM admin_settings WHERE section = 'pricing'");
-  if (row) return JSON.parse(row.data);
+  if (row && row.data !== null && row.data !== undefined) {
+    return typeof row.data === 'string' ? safeJson(row.data, {}) : row.data;
+  }
   return {
     creditPerMinute: 2,
     packages: [
@@ -144,10 +146,9 @@ router.get('/', asyncHandler(async (req, res) => {
       [orgId]
     ),
   ]);
-  let billingSettings = {};
-  if (billingSettingRow?.data) {
-    try { billingSettings = JSON.parse(billingSettingRow.data); } catch { billingSettings = {}; }
-  }
+  const billingSettings = billingSettingRow?.data
+    ? (typeof billingSettingRow.data === 'string' ? safeJson(billingSettingRow.data, {}) : billingSettingRow.data)
+    : {};
   res.json({
     success: true,
     billing: {

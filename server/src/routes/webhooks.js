@@ -1,7 +1,7 @@
 const express = require('express');
 const crypto = require('crypto');
 const { query, queryOne, insert, update } = require('../config/db');
-const { asyncHandler, randomToken } = require('../utils/helpers');
+const { asyncHandler, randomToken, safeJson } = require('../utils/helpers');
 const { AppError } = require('../utils/errors');
 const { requireOrg } = require('../middleware/auth');
 const { ensureOrgOwned } = require('../middleware/tenant');
@@ -70,7 +70,7 @@ router.get('/', asyncHandler(async (req, res) => {
   const deliveries = await query(
     `SELECT wd.*, w.url FROM webhook_deliveries wd JOIN webhooks w ON w.id = wd.webhook_id
      WHERE w.organization_id = ? ORDER BY wd.id DESC LIMIT 50`, [req.user.organization_id]);
-  res.json({ success: true, webhooks: webhooks.map((w) => ({ ...w, events: JSON.parse(w.events || '[]') })), deliveries });
+  res.json({ success: true, webhooks: webhooks.map((w) => ({ ...w, events: typeof w.events === 'string' ? safeJson(w.events, []) : (w.events || []) })), deliveries });
 }));
 
 router.post('/', asyncHandler(async (req, res) => {
@@ -83,7 +83,7 @@ router.post('/', asyncHandler(async (req, res) => {
   );
   await audit(req, 'webhook.create', 'webhook', r.insertId, { url });
   const row = await queryOne('SELECT * FROM webhooks WHERE id = ?', [r.insertId]);
-  res.status(201).json({ success: true, webhook: { ...row, events: JSON.parse(row.events) } });
+  res.status(201).json({ success: true, webhook: { ...row, events: typeof row.events === 'string' ? safeJson(row.events, []) : (row.events || []) } });
 }));
 
 router.put('/:id', asyncHandler(async (req, res) => {

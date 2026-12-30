@@ -1,7 +1,7 @@
 const express = require('express');
 const bcrypt = require('bcryptjs');
 const { query, queryOne, insert, update } = require('../config/db');
-const { asyncHandler, randomToken, hashToken } = require('../utils/helpers');
+const { asyncHandler, randomToken, hashToken, safeJson } = require('../utils/helpers');
 const { AppError } = require('../utils/errors');
 const { requireOrg } = require('../middleware/auth');
 const { audit } = require('../services/activity');
@@ -12,7 +12,7 @@ router.use(requireOrg);
 async function getSettings(orgId) {
   const rows = await query('SELECT * FROM settings WHERE organization_id = ?', [orgId]);
   const out = {};
-  for (const r of rows) out[r.section] = JSON.parse(r.data);
+  for (const r of rows) out[r.section] = typeof r.data === 'string' ? safeJson(r.data, {}) : (r.data || {});
   return out;
 }
 
